@@ -23,6 +23,13 @@ Bu depo iki hattı birbirinden ayırır:
 
 Uygulama, model bağlı değilken dal tespit etmiş gibi davranmaz. Modelin emin olmadığı dallar belirsiz kalmalıdır; uygulama kendi başına kesim yaptırmaz veya kesin kesim emri vermez.
 
+### Dal tanıma altyapısı
+
+- `BranchDetector`, ileride eklenecek cihaz içi model için ortak arayüzdür.
+- `UnavailableBranchDetector`, model pakette yokken açıkça `MODEL_NOT_INSTALLED` durumu verir ve sahte tespit üretmez.
+- Bu iki sınıf entegrasyon iskeletidir; henüz görüntüden dal çıkarımı yapmaz.
+- Gerçek tanıma için lisansı ve kullanım izni uygun, etiketlenmiş meyve ağacı görüntüleri ve doğrulanmış bir model dosyası gerekir.
+
 ## Geliştirme sırası
 1. Android kamera ve uygulama iskeletinin kararlı hale getirilmesi.
 2. Model çıktı sözleşmesinin ve güvenli belirsizlik davranışının tanımlanması.
