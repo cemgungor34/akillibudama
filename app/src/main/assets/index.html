@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#244b35">
+<title>Akıllı Budama 1.0</title>
+<style>
+:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#18251d;background:#f3f6f1}
+*{box-sizing:border-box}body{margin:0;padding:0 0 28px}.top{background:#244b35;color:white;padding:22px 18px 18px}
+h1{font-size:24px;margin:0 0 5px}.sub{opacity:.86;font-size:14px}
+main{max-width:720px;margin:auto;padding:16px}.panel{background:white;border-radius:18px;padding:15px;margin:0 0 14px;box-shadow:0 2px 12px #183b2510}
+.camera{position:relative;background:#17231b;border-radius:14px;overflow:hidden;aspect-ratio:4/3;display:grid;place-items:center;color:white}
+video{width:100%;height:100%;object-fit:cover;display:none}canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.placeholder{text-align:center;padding:24px;color:#d8e4da}.placeholder b{display:block;margin:10px 0 4px}
+button,select{font:inherit;border:0;border-radius:12px;padding:12px 14px}
+button{background:#285b3d;color:white;font-weight:650;cursor:pointer}
+button.secondary{background:#e8efe9;color:#244b35}button:disabled{opacity:.5}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.actions button{flex:1;min-width:130px}
+h2{font-size:17px;margin:0 0 10px}.hint{font-size:13px;color:#617066;line-height:1.45}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;margin-top:12px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}
+.green{background:#20a35a}.red{background:#e34b45}.yellow{background:#e2ad26}
+label{display:block;font-size:13px;color:#536258;margin:0 0 5px}
+select{width:100%;background:#f0f4f0;border:1px solid #dce5dc;margin-bottom:10px}
+.status{font-size:13px;padding:10px 12px;background:#fff7df;border-radius:10px;color:#72581b;margin-top:10px}
+#result{display:none;line-height:1.5;font-size:14px}
+footer{text-align:center;color:#748076;font-size:12px;padding:8px 20px}
+</style>
+</head>
+<body>
+<header class="top"><h1>🌿 Akıllı Budama</h1><div class="sub">Meyve ağaçları için kamera destekli budama yardımcısı · 1.0 prototip</div></header>
+<main>
+<section class="panel">
+<h2>Canlı ağaç görüntüsü</h2>
+<div class="camera" id="camera">
+  <video id="video" autoplay playsinline muted></video>
+  <canvas id="overlay"></canvas>
+  <div class="placeholder" id="placeholder">📷<b>Kamerayı açarak başla</b><span class="hint" style="color:#d8e4da">Telefonu ağaca doğru tut. İyi ışıkta, ağacın tamamını kadraja al.</span></div>
+</div>
+<div class="actions">
+<button id="start">Kamerayı aç</button>
+<button class="secondary" id="stop" disabled>Kapat</button>
+<button class="secondary" id="capture" disabled>Görüntüyü al</button>
+</div>
+<div class="legend"><span><i class="dot green"></i>Korunacak</span><span><i class="dot red"></i>Kesilmesi değerlendirilecek</span><span><i class="dot yellow"></i>Belirsiz / kontrol et</span></div>
+<div class="status" id="status">Kamera izni henüz verilmedi. Kamera yalnızca sen başlattığında açılır.</div>
+</section>
+<section class="panel">
+<h2>Ağaç bilgisi</h2>
+<label for="tree">Ağaç türü</label>
+<select id="tree"><option value="">Henüz bilmiyorum</option><option>Elma</option><option>Armut</option><option>Şeftali</option><option>Kiraz</option><option>Erik</option><option>Kayısı</option><option>Ayva</option><option>İncir</option><option>Nar</option><option>Üzüm</option><option>Diğer / bilmiyorum</option></select>
+<label for="goal">Budama amacı</label>
+<select id="goal"><option>Genel şekil budaması</option><option>Verimi artırmaya yönelik budama</option><option>Kuru ve hastalıklı dalları temizleme</option><option>Ağacı gençleştirme</option></select>
+<button id="analyze" class="secondary" style="width:100%">Görüntüyü değerlendirmeye hazırla</button>
+<div id="result"></div>
+</section>
+<section class="panel">
+<h2>Güvenli budama kuralları</h2>
+<ul class="hint" style="padding-left:19px;margin-bottom:0">
+<li>Türü bilinmeyen ağaçta büyük ve geri dönüşü olmayan kesimler önerilmez.</li>
+<li>Önce kuru, kırık, hastalıklı ve birbirine sürten dallar değerlendirilir.</li>
+<li>Tek seferde ağacın çok büyük bölümünü kesmekten kaçınılır.</li>
+<li>Şüpheli dallar kesilecek diye işaretlenmez; sarı olarak bırakılır.</li>
+</ul>
+</section>
+</main>
+<footer>Bu sürüm kamera önizlemesi ve arayüz prototipidir. Otomatik dal tanıma henüz etkin değildir.</footer>
+<script>
+const video=document.getElementById('video'), canvas=document.getElementById('overlay');
+const ctx=canvas.getContext('2d'), statusEl=document.getElementById('status');
+let stream=null;
+function fit(){const r=video.getBoundingClientRect();canvas.width=Math.max(1,Math.round(r.width*devicePixelRatio));canvas.height=Math.max(1,Math.round(r.height*devicePixelRatio));}
+document.getElementById('start').onclick=async()=>{
+ try{
+  stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
+  video.srcObject=stream;video.style.display='block';document.getElementById('placeholder').style.display='none';
+  document.getElementById('stop').disabled=false;document.getElementById('capture').disabled=false;
+  statusEl.textContent='Kamera açık. Ağacın tamamını ve dalların birleştiği noktaları net göster.';
+  video.onloadedmetadata=fit;
+ }catch(e){statusEl.textContent='Kamera açılamadı. Tarayıcı kamera iznini kontrol et ve sayfayı güvenli bağlantı (HTTPS) üzerinden aç.';}
+};
+document.getElementById('stop').onclick=()=>{if(stream)stream.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;video.style.display='none';document.getElementById('placeholder').style.display='block';ctx.clearRect(0,0,canvas.width,canvas.height);document.getElementById('stop').disabled=true;document.getElementById('capture').disabled=true;statusEl.textContent='Kamera kapatıldı.'};
+document.getElementById('capture').onclick=()=>{if(!stream)return;const c=document.createElement('canvas');c.width=video.videoWidth;c.height=video.videoHeight;c.getContext('2d').drawImage(video,0,0);statusEl.textContent='Görüntü alındı. Bu prototipte fotoğraf otomatik analiz edilmiyor; yapay zekâ analizi sonraki geliştirme aşamasında eklenecek.';};
+document.getElementById('analyze').onclick=()=>{
+ const tree=document.getElementById('tree').value||'türü henüz belirlenmemiş ağaç';
+ const goal=document.getElementById('goal').value;
+ const box=document.getElementById('result');box.style.display='block';
+ box.innerHTML='<b>Ön değerlendirme hazır değil:</b> Seçilen ağaç: '+tree+'. Amaç: '+goal+'.<br>Canlı kamera bağlantısı çalışıyor; dalları güvenilir biçimde tanıyıp kırmızı/yeşil/sarı işaretlemek için görüntü analiz modeli henüz bağlanmadı. Model eklenene kadar bu ekrandaki renkler otomatik budama tavsiyesi değildir.';
+};
+window.addEventListener('resize',()=>{if(stream)fit()});
+</script>
+</body></html>
